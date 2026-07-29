@@ -180,7 +180,7 @@ from anon, authenticated;
 -- ------------------------------------------------------------
 create or replace function public._rh_admin(p_actor_id uuid, p_token text)
 returns public.rh_admin_users
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   select * into a from public.rh_admin_users
@@ -200,7 +200,7 @@ $$;
 
 create or replace function public._rh_customer(p_customer_id uuid, p_token text)
 returns public.rh_customers
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers;
 begin
   select * into c from public.rh_customers
@@ -221,7 +221,7 @@ create or replace function public._rh_apply_transaction(
   p_description text, p_reference text, p_created_by uuid,
   p_allow_negative boolean default false
 ) returns numeric
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers; new_balance numeric(12,2);
 begin
   select * into c from public.rh_customers where id = p_customer_id for update;
@@ -249,7 +249,7 @@ revoke all on function public._rh_apply_transaction(uuid, uuid, text, numeric, t
 -- AUTH RPCs
 -- ------------------------------------------------------------
 create or replace function public.admin_login(p_username text, p_password text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; tok text;
 begin
   select * into a from public.rh_admin_users where username = p_username and is_active;
@@ -267,7 +267,7 @@ revoke all on function public.admin_login(text, text) from public;
 grant execute on function public.admin_login(text, text) to anon, authenticated;
 
 create or replace function public.restore_admin_session(p_actor_id uuid, p_token text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -280,7 +280,7 @@ revoke all on function public.restore_admin_session(uuid, text) from public;
 grant execute on function public.restore_admin_session(uuid, text) to anon, authenticated;
 
 create or replace function public.admin_logout(p_actor_id uuid, p_token text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   update public.rh_admin_users set session_token = null, session_expires = null
    where id = p_actor_id and session_token = p_token;
@@ -289,7 +289,7 @@ revoke all on function public.admin_logout(uuid, text) from public;
 grant execute on function public.admin_logout(uuid, text) to anon, authenticated;
 
 create or replace function public.customer_login(p_identifier text, p_pin text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers; tok text;
 begin
   select * into c from public.rh_customers
@@ -308,7 +308,7 @@ revoke all on function public.customer_login(text, text) from public;
 grant execute on function public.customer_login(text, text) to anon, authenticated;
 
 create or replace function public.restore_customer_session(p_customer_id uuid, p_token text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers;
 begin
   c := public._rh_customer(p_customer_id, p_token);
@@ -321,7 +321,7 @@ revoke all on function public.restore_customer_session(uuid, text) from public;
 grant execute on function public.restore_customer_session(uuid, text) to anon, authenticated;
 
 create or replace function public.customer_logout(p_customer_id uuid, p_token text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   update public.rh_customers set session_token = null, session_expires = null
    where id = p_customer_id and session_token = p_token;
@@ -333,7 +333,7 @@ grant execute on function public.customer_logout(uuid, text) to anon, authentica
 -- CUSTOMER-FACING RPCs
 -- ------------------------------------------------------------
 create or replace function public.customer_my_profile(p_customer_id uuid, p_token text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers;
 begin
   c := public._rh_customer(p_customer_id, p_token);
@@ -346,7 +346,7 @@ create or replace function public.customer_my_transactions(
   p_customer_id uuid, p_token text, p_type text default null,
   p_from timestamptz default null, p_to timestamptz default null,
   p_limit int default 50, p_offset int default 0
-) returns setof jsonb language plpgsql security definer set search_path = public as $$
+) returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_customer(p_customer_id, p_token);
   return query
@@ -365,7 +365,7 @@ grant execute on function public.customer_my_transactions(uuid, text, text, time
 
 create or replace function public.customer_request_deposit(
   p_customer_id uuid, p_token text, p_amount numeric, p_note text default null, p_branch_id uuid default null
-) returns jsonb language plpgsql security definer set search_path = public as $$
+) returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare req_id bigint;
 begin
   perform public._rh_customer(p_customer_id, p_token);
@@ -377,7 +377,7 @@ end $$;
 grant execute on function public.customer_request_deposit(uuid, text, numeric, text, uuid) to anon, authenticated;
 
 create or replace function public.customer_my_deposit_requests(p_customer_id uuid, p_token text)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_customer(p_customer_id, p_token);
   return query
@@ -390,7 +390,7 @@ end $$;
 grant execute on function public.customer_my_deposit_requests(uuid, text) to anon, authenticated;
 
 create or replace function public.customer_my_orders(p_customer_id uuid, p_token text)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_customer(p_customer_id, p_token);
   return query
@@ -408,7 +408,7 @@ end $$;
 grant execute on function public.customer_my_orders(uuid, text) to anon, authenticated;
 
 create or replace function public.customer_my_notifications(p_customer_id uuid, p_token text, p_unread_only boolean default false)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_customer(p_customer_id, p_token);
   return query
@@ -421,7 +421,7 @@ end $$;
 grant execute on function public.customer_my_notifications(uuid, text, boolean) to anon, authenticated;
 
 create or replace function public.customer_mark_notification_read(p_customer_id uuid, p_token text, p_notification_id bigint)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_customer(p_customer_id, p_token);
   update public.rh_notifications set read_at = now()
@@ -433,7 +433,7 @@ grant execute on function public.customer_mark_notification_read(uuid, text, big
 -- ADMIN-FACING RPCs
 -- ------------------------------------------------------------
 create or replace function public.admin_list_branches(p_actor_id uuid, p_token text)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -447,7 +447,7 @@ end $$;
 grant execute on function public.admin_list_branches(uuid, text) to anon, authenticated;
 
 create or replace function public.admin_create_branch(p_actor_id uuid, p_token text, p_name text, p_code text, p_address text default null, p_phone text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; b_id uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -459,7 +459,7 @@ end $$;
 grant execute on function public.admin_create_branch(uuid, text, text, text, text, text) to anon, authenticated;
 
 create or replace function public.admin_update_branch(p_actor_id uuid, p_token text, p_branch_id uuid, p_name text, p_address text, p_phone text, p_is_active boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -470,7 +470,7 @@ end $$;
 grant execute on function public.admin_update_branch(uuid, text, uuid, text, text, text, boolean) to anon, authenticated;
 
 create or replace function public.admin_create_staff(p_actor_id uuid, p_token text, p_username text, p_password text, p_full_name text, p_branch_id uuid, p_role text default 'staff')
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; new_id uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -484,7 +484,7 @@ end $$;
 grant execute on function public.admin_create_staff(uuid, text, text, text, text, uuid, text) to anon, authenticated;
 
 create or replace function public.admin_dashboard_summary(p_actor_id uuid, p_token text, p_branch_id uuid default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; b uuid; result jsonb;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -505,7 +505,7 @@ end $$;
 grant execute on function public.admin_dashboard_summary(uuid, text, uuid) to anon, authenticated;
 
 create or replace function public.admin_list_customers(p_actor_id uuid, p_token text, p_search text default null, p_limit int default 50, p_offset int default 0)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_admin(p_actor_id, p_token);
   return query
@@ -520,7 +520,7 @@ end $$;
 grant execute on function public.admin_list_customers(uuid, text, text, int, int) to anon, authenticated;
 
 create or replace function public.admin_customer_detail(p_actor_id uuid, p_token text, p_customer_id uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare c public.rh_customers;
 begin
   perform public._rh_admin(p_actor_id, p_token);
@@ -533,7 +533,7 @@ end $$;
 grant execute on function public.admin_customer_detail(uuid, text, uuid) to anon, authenticated;
 
 create or replace function public.admin_create_customer(p_actor_id uuid, p_token text, p_full_name text, p_phone text, p_initial_pin text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; new_id uuid; acct text;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -545,7 +545,7 @@ end $$;
 grant execute on function public.admin_create_customer(uuid, text, text, text, text) to anon, authenticated;
 
 create or replace function public.admin_reset_customer_pin(p_actor_id uuid, p_token text, p_customer_id uuid, p_new_pin text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_admin(p_actor_id, p_token);
   update public.rh_customers set pin_hash = crypt(p_new_pin, gen_salt('bf')), session_token = null, session_expires = null
@@ -554,7 +554,7 @@ end $$;
 grant execute on function public.admin_reset_customer_pin(uuid, text, uuid, text) to anon, authenticated;
 
 create or replace function public.admin_set_customer_active(p_actor_id uuid, p_token text, p_customer_id uuid, p_is_active boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public._rh_admin(p_actor_id, p_token);
   update public.rh_customers set is_active = p_is_active where id = p_customer_id;
@@ -562,7 +562,7 @@ end $$;
 grant execute on function public.admin_set_customer_active(uuid, text, uuid, boolean) to anon, authenticated;
 
 create or replace function public.admin_record_deposit(p_actor_id uuid, p_token text, p_customer_id uuid, p_branch_id uuid, p_amount numeric, p_note text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; nb numeric;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -574,7 +574,7 @@ end $$;
 grant execute on function public.admin_record_deposit(uuid, text, uuid, uuid, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_record_withdrawal(p_actor_id uuid, p_token text, p_customer_id uuid, p_branch_id uuid, p_amount numeric, p_note text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; nb numeric;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -586,7 +586,7 @@ end $$;
 grant execute on function public.admin_record_withdrawal(uuid, text, uuid, uuid, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_adjust_balance(p_actor_id uuid, p_token text, p_customer_id uuid, p_branch_id uuid, p_amount numeric, p_note text)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; nb numeric;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -597,7 +597,7 @@ end $$;
 grant execute on function public.admin_adjust_balance(uuid, text, uuid, uuid, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_list_deposit_requests(p_actor_id uuid, p_token text, p_status text default 'pending')
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -613,7 +613,7 @@ end $$;
 grant execute on function public.admin_list_deposit_requests(uuid, text, text) to anon, authenticated;
 
 create or replace function public.admin_review_deposit_request(p_actor_id uuid, p_token text, p_request_id bigint, p_approve boolean, p_note text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; r public.rh_deposit_requests; nb numeric; br uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -639,7 +639,7 @@ end $$;
 grant execute on function public.admin_review_deposit_request(uuid, text, bigint, boolean, text) to anon, authenticated;
 
 create or replace function public.admin_list_materials(p_actor_id uuid, p_token text, p_branch_id uuid, p_search text default null, p_low_stock_only boolean default false)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -657,7 +657,7 @@ end $$;
 grant execute on function public.admin_list_materials(uuid, text, uuid, text, boolean) to anon, authenticated;
 
 create or replace function public.admin_create_material(p_actor_id uuid, p_token text, p_branch_id uuid, p_sku text, p_name text, p_unit text, p_unit_cost numeric, p_low_stock_threshold numeric, p_category text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; new_id uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -670,7 +670,7 @@ end $$;
 grant execute on function public.admin_create_material(uuid, text, uuid, text, text, text, numeric, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_update_material(p_actor_id uuid, p_token text, p_material_id uuid, p_name text, p_unit text, p_unit_cost numeric, p_low_stock_threshold numeric, p_category text)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; m public.rh_materials;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -683,7 +683,7 @@ end $$;
 grant execute on function public.admin_update_material(uuid, text, uuid, text, text, numeric, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_set_material_active(p_actor_id uuid, p_token text, p_material_id uuid, p_is_active boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; m public.rh_materials;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -695,7 +695,7 @@ end $$;
 grant execute on function public.admin_set_material_active(uuid, text, uuid, boolean) to anon, authenticated;
 
 create or replace function public.admin_stock_adjust(p_actor_id uuid, p_token text, p_material_id uuid, p_type text, p_quantity numeric, p_note text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; m public.rh_materials; delta numeric; new_qty numeric;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -714,7 +714,7 @@ end $$;
 grant execute on function public.admin_stock_adjust(uuid, text, uuid, text, numeric, text) to anon, authenticated;
 
 create or replace function public.admin_list_material_movements(p_actor_id uuid, p_token text, p_material_id uuid, p_limit int default 50, p_offset int default 0)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; m public.rh_materials;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -731,7 +731,7 @@ end $$;
 grant execute on function public.admin_list_material_movements(uuid, text, uuid, int, int) to anon, authenticated;
 
 create or replace function public.admin_create_order(p_actor_id uuid, p_token text, p_customer_id uuid, p_branch_id uuid, p_description text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; new_id bigint;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -745,7 +745,7 @@ grant execute on function public.admin_create_order(uuid, text, uuid, uuid, text
 -- Issues stock against an order and, per the deposit-system model, debits the
 -- cost from the customer's balance in the same operation.
 create or replace function public.admin_issue_materials(p_actor_id uuid, p_token text, p_order_id bigint, p_material_id uuid, p_quantity numeric)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; o public.rh_orders; m public.rh_materials; cost numeric; new_qty numeric;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -777,7 +777,7 @@ end $$;
 grant execute on function public.admin_issue_materials(uuid, text, bigint, uuid, numeric) to anon, authenticated;
 
 create or replace function public.admin_fulfill_order(p_actor_id uuid, p_token text, p_order_id bigint)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; o public.rh_orders;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -789,7 +789,7 @@ end $$;
 grant execute on function public.admin_fulfill_order(uuid, text, bigint) to anon, authenticated;
 
 create or replace function public.admin_list_orders(p_actor_id uuid, p_token text, p_branch_id uuid default null, p_status text default null, p_customer_id uuid default null, p_limit int default 50, p_offset int default 0)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; b uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -811,7 +811,7 @@ end $$;
 grant execute on function public.admin_list_orders(uuid, text, uuid, text, uuid, int, int) to anon, authenticated;
 
 create or replace function public.admin_order_detail(p_actor_id uuid, p_token text, p_order_id bigint)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; o public.rh_orders;
 begin
   a := public._rh_admin(p_actor_id, p_token);
@@ -837,7 +837,7 @@ end $$;
 grant execute on function public.admin_order_detail(uuid, text, bigint) to anon, authenticated;
 
 create or replace function public.admin_list_transactions(p_actor_id uuid, p_token text, p_branch_id uuid default null, p_customer_id uuid default null, p_type text default null, p_from timestamptz default null, p_to timestamptz default null, p_limit int default 50, p_offset int default 0)
-returns setof jsonb language plpgsql security definer set search_path = public as $$
+returns setof jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; b uuid;
 begin
   a := public._rh_admin(p_actor_id, p_token);

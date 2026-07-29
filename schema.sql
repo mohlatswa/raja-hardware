@@ -41,7 +41,11 @@ create sequence if not exists public.rh_customer_account_seq start 1;
 create table if not exists public.rh_customers (
   id                    uuid primary key default gen_random_uuid(),
   account_number        text unique not null default ('RH-' || lpad(nextval('public.rh_customer_account_seq')::text, 6, '0')),
-  full_name             text not null,
+  first_name            text not null,
+  last_name             text not null,
+  full_name             text generated always as (trim(first_name || ' ' || last_name)) stored,
+  id_number             text,
+  address               text,
   phone                 text unique not null,
   pin_hash              text not null,
   balance               numeric(12,2) not null default 0,
@@ -52,6 +56,31 @@ create table if not exists public.rh_customers (
   created_by            uuid references public.rh_admin_users(id),
   created_at            timestamptz default now()
 );
+
+-- ------------------------------------------------------------
+-- MIGRATION — upgrades an already-provisioned rh_customers (pre-KYC-fields)
+-- to the shape above. No-ops on a fresh install (columns already correct).
+-- ------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'rh_customers' and column_name = 'first_name') then
+    alter table public.rh_customers add column first_name text;
+    alter table public.rh_customers add column last_name text;
+    update public.rh_customers set
+      first_name = nullif(split_part(full_name, ' ', 1), ''),
+      last_name = nullif(trim(substring(full_name from length(split_part(full_name, ' ', 1)) + 1)), '')
+    where first_name is null;
+    update public.rh_customers set first_name = coalesce(first_name, 'Unknown') where first_name is null;
+    update public.rh_customers set last_name = coalesce(last_name, '-') where last_name is null;
+    alter table public.rh_customers alter column first_name set not null;
+    alter table public.rh_customers alter column last_name set not null;
+    alter table public.rh_customers drop column full_name;
+    alter table public.rh_customers add column full_name text generated always as (trim(first_name || ' ' || last_name)) stored;
+  end if;
+end $$;
+alter table public.rh_customers add column if not exists id_number text;
+alter table public.rh_customers add column if not exists address text;
 
 create table if not exists public.rh_transactions (
   id            bigint generated always as identity primary key,
@@ -513,7 +542,7 @@ begin
       'phone', phone, 'balance', balance, 'is_active', is_active)
     from public.rh_customers
     where p_search is null or full_name ilike '%'||p_search||'%' or phone ilike '%'||p_search||'%'
-       or account_number ilike '%'||p_search||'%'
+       or account_number ilike '%'||p_search||'%' or id_number ilike '%'||p_search||'%'
     order by full_name
     limit greatest(p_limit,0) offset greatest(p_offset,0);
 end $$;
@@ -527,22 +556,33 @@ begin
   select * into c from public.rh_customers where id = p_customer_id;
   if c.id is null then raise exception 'not_found'; end if;
   return jsonb_build_object('id', c.id, 'account_number', c.account_number, 'full_name', c.full_name,
+    'first_name', c.first_name, 'last_name', c.last_name, 'id_number', c.id_number, 'address', c.address,
     'phone', c.phone, 'balance', c.balance, 'low_balance_threshold', c.low_balance_threshold,
     'is_active', c.is_active, 'created_at', c.created_at);
 end $$;
 grant execute on function public.admin_customer_detail(uuid, text, uuid) to anon, authenticated;
 
-create or replace function public.admin_create_customer(p_actor_id uuid, p_token text, p_full_name text, p_phone text, p_initial_pin text)
+create or replace function public.admin_create_customer(p_actor_id uuid, p_token text, p_first_name text, p_last_name text, p_phone text, p_initial_pin text, p_id_number text default null, p_address text default null)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare a public.rh_admin_users; new_id uuid; acct text;
 begin
   a := public._rh_admin(p_actor_id, p_token);
-  insert into public.rh_customers(full_name, phone, pin_hash, created_by)
-  values (p_full_name, p_phone, crypt(p_initial_pin, gen_salt('bf')), a.id)
+  insert into public.rh_customers(first_name, last_name, phone, pin_hash, id_number, address, created_by)
+  values (p_first_name, p_last_name, p_phone, crypt(p_initial_pin, gen_salt('bf')), p_id_number, p_address, a.id)
   returning id, account_number into new_id, acct;
   return jsonb_build_object('id', new_id, 'account_number', acct);
 end $$;
-grant execute on function public.admin_create_customer(uuid, text, text, text, text) to anon, authenticated;
+grant execute on function public.admin_create_customer(uuid, text, text, text, text, text, text, text) to anon, authenticated;
+
+create or replace function public.admin_update_customer(p_actor_id uuid, p_token text, p_customer_id uuid, p_first_name text, p_last_name text, p_phone text, p_id_number text default null, p_address text default null)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public._rh_admin(p_actor_id, p_token);
+  update public.rh_customers set first_name = p_first_name, last_name = p_last_name, phone = p_phone,
+    id_number = p_id_number, address = p_address
+   where id = p_customer_id;
+end $$;
+grant execute on function public.admin_update_customer(uuid, text, uuid, text, text, text, text, text) to anon, authenticated;
 
 create or replace function public.admin_reset_customer_pin(p_actor_id uuid, p_token text, p_customer_id uuid, p_new_pin text)
 returns void language plpgsql security definer set search_path = public, extensions as $$

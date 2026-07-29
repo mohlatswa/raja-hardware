@@ -440,8 +440,11 @@ function openNewCustomerModal() {
   openModal(
     '<h3>New Customer</h3>' +
     '<form id="f-new-cust">' +
-    '<div class="field"><label>Full name</label><input type="text" id="nc-name" required /></div>' +
-    '<div class="field"><label>Phone</label><input type="text" id="nc-phone" required /></div>' +
+    '<div class="grid2"><div class="field"><label>Name</label><input type="text" id="nc-fname" required /></div>' +
+    '<div class="field"><label>Surname</label><input type="text" id="nc-lname" required /></div></div>' +
+    '<div class="grid2"><div class="field"><label>Cellphone Number</label><input type="text" id="nc-phone" required /></div>' +
+    '<div class="field"><label>ID Number</label><input type="text" id="nc-idnum" /></div></div>' +
+    '<div class="field"><label>Address</label><textarea id="nc-address"></textarea></div>' +
     '<div class="field"><label>Initial PIN (4-6 digits)</label><input type="text" id="nc-pin" inputmode="numeric" minlength="4" maxlength="6" required /></div>' +
     '<div class="modal-actions"><button type="button" class="btn ghost" id="nc-cancel">Cancel</button><button type="submit" class="btn">Create</button></div>' +
     '</form>'
@@ -451,9 +454,12 @@ function openNewCustomerModal() {
     e.preventDefault();
     try {
       var res = await call('admin_create_customer', A({
-        p_full_name: document.getElementById('nc-name').value.trim(),
+        p_first_name: document.getElementById('nc-fname').value.trim(),
+        p_last_name: document.getElementById('nc-lname').value.trim(),
         p_phone: document.getElementById('nc-phone').value.trim(),
-        p_initial_pin: document.getElementById('nc-pin').value.trim()
+        p_initial_pin: document.getElementById('nc-pin').value.trim(),
+        p_id_number: document.getElementById('nc-idnum').value.trim() || null,
+        p_address: document.getElementById('nc-address').value.trim() || null
       }));
       toast('Customer created: ' + res.account_number, 'ok');
       closeModal(); loadAdminCustomers();
@@ -469,7 +475,16 @@ async function openCustomerDetailModal(customerId) {
   openModal(
     '<h3>' + esc(c.full_name) + '</h3>' +
     '<p class="muted">' + esc(c.account_number) + ' · ' + esc(c.phone) + '</p>' +
+    (c.id_number || c.address ? '<p class="muted">' + (c.id_number ? 'ID: ' + esc(c.id_number) : '') +
+      (c.id_number && c.address ? ' · ' : '') + (c.address ? esc(c.address) : '') + '</p>' : '') +
     '<p style="font-size:26px;font-weight:800">' + fmtR(c.balance) + '</p>' +
+    '<form id="f-cd-edit" style="margin-bottom:16px">' +
+    '<div class="grid2"><div class="field"><label>Name</label><input type="text" id="cd-fname" value="' + esc(c.first_name) + '" required /></div>' +
+    '<div class="field"><label>Surname</label><input type="text" id="cd-lname" value="' + esc(c.last_name) + '" required /></div></div>' +
+    '<div class="grid2"><div class="field"><label>Cellphone Number</label><input type="text" id="cd-phone" value="' + esc(c.phone) + '" required /></div>' +
+    '<div class="field"><label>ID Number</label><input type="text" id="cd-idnum" value="' + esc(c.id_number || '') + '" /></div></div>' +
+    '<div class="field"><label>Address</label><textarea id="cd-address">' + esc(c.address || '') + '</textarea></div>' +
+    '<button class="btn sm ghost block" type="submit">Save Details</button></form>' +
     '<div class="grid2">' +
     '<form id="f-cd-deposit"><label>Record Deposit</label><input type="number" step="0.01" min="0.01" id="cd-dep-amt" placeholder="Amount" required />' +
     '<input type="text" id="cd-dep-note" placeholder="Note (optional)" style="margin-top:8px" /><button class="btn sm block" style="margin-top:8px" type="submit">Deposit</button></form>' +
@@ -489,6 +504,17 @@ async function openCustomerDetailModal(customerId) {
   );
   document.getElementById('cd-close').onclick = closeModal;
 
+  document.getElementById('f-cd-edit').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      await call('admin_update_customer', A({
+        p_customer_id: c.id, p_first_name: document.getElementById('cd-fname').value.trim(),
+        p_last_name: document.getElementById('cd-lname').value.trim(), p_phone: document.getElementById('cd-phone').value.trim(),
+        p_id_number: document.getElementById('cd-idnum').value.trim() || null, p_address: document.getElementById('cd-address').value.trim() || null
+      }));
+      toast('Details saved.', 'ok'); closeModal(); loadAdminCustomers();
+    } catch (e2) { toast(friendlyErr(e2), 'err'); }
+  });
   document.getElementById('f-cd-deposit').addEventListener('submit', async function (e) {
     e.preventDefault();
     try {

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<title>Raja Hardware — Deposit &amp; Material Tracking</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="screen-login" class="centered-screen">
+  <div class="login-card">
+    <div class="mark">RH</div>
+    <h1>Raja Hardware</h1>
+    <p class="sub">Deposit &amp; material tracking</p>
+
+    <div class="role-tabs">
+      <button type="button" id="tab-role-customer" class="active">Customer Login</button>
+      <button type="button" id="tab-role-staff">Staff Login</button>
+    </div>
+
+    <form id="form-customer-login">
+      <div class="field">
+        <label>Account number or phone</label>
+        <input type="text" id="cust-login-id" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label>PIN</label>
+        <input type="password" id="cust-login-pin" inputmode="numeric" autocomplete="current-password" required />
+      </div>
+      <div class="err" id="cust-login-err"></div>
+      <button type="submit" class="btn block">Log In</button>
+    </form>
+
+    <form id="form-staff-login" class="hidden">
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="staff-login-user" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="staff-login-pass" autocomplete="current-password" required />
+      </div>
+      <div class="err" id="staff-login-err"></div>
+      <button type="submit" class="btn dark block">Log In</button>
+    </form>
+
+    <p class="switcher">Don't have an account? Ask staff at any branch to set one up for you.</p>
+  </div>
+</div>
+
+<!-- ================= CUSTOMER PORTAL ================= -->
+<div id="app-customer" class="hidden">
+  <header class="appbar">
+    <div class="appbar-inner">
+      <div class="brand"><span class="mark">RH</span> Raja Hardware</div>
+      <div class="who"><b id="cust-who-name"></b>&nbsp;<span id="cust-who-acct" class="muted"></span>
+        <button class="btn ghost sm" id="btn-cust-logout" style="color:#fff;border-color:#5a5346">Log out</button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap pad">
+    <div class="balance-card">
+      <div class="lbl">Available Balance</div>
+      <div class="amt" id="cust-balance-amt">R 0.00</div>
+      <div class="acct" id="cust-balance-acct"></div>
+      <div class="actions">
+        <button class="btn" id="btn-open-deposit-request">Request Top-Up</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="cust-statement">Statement</button>
+      <button type="button" class="tab-btn" data-tab="cust-deposits">Deposit Requests</button>
+      <button type="button" class="tab-btn" data-tab="cust-orders">My Orders</button>
+      <button type="button" class="tab-btn" data-tab="cust-notifications">Notifications <span id="cust-unread-badge"></span></button>
+    </div>
+
+    <div id="pane-cust-statement" class="tabpane show">
+      <div class="toolbar">
+        <select id="cust-stmt-type">
+          <option value="">All types</option>
+          <option value="deposit">Deposits</option>
+          <option value="withdrawal">Withdrawals</option>
+          <option value="material_issue">Materials Issued</option>
+          <option value="adjustment">Adjustments</option>
+        </select>
+        <input type="date" id="cust-stmt-from" />
+        <input type="date" id="cust-stmt-to" />
+        <button class="btn ghost sm" id="btn-cust-stmt-filter">Filter</button>
+        <div class="spacer"></div>
+      </div>
+      <div class="table-wrap"><table id="cust-stmt-table"><thead><tr>
+        <th>Date</th><th>Type</th><th>Description</th><th>Branch</th><th class="num">Amount</th><th class="num">Balance</th>
+      </tr></thead><tbody></tbody></table></div>
+      <div class="pager"><button class="btn ghost sm" id="btn-cust-stmt-more">Load more</button></div>
+    </div>
+
+    <div id="pane-cust-deposits" class="tabpane">
+      <div class="list" id="cust-deposits-list"></div>
+    </div>
+
+    <div id="pane-cust-orders" class="tabpane">
+      <div class="list" id="cust-orders-list"></div>
+    </div>
+
+    <div id="pane-cust-notifications" class="tabpane">
+      <div class="list" id="cust-notifications-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ADMIN PORTAL ================= -->
+<div id="app-admin" class="hidden">
+  <header class="appbar">
+    <div class="appbar-inner">
+      <div class="brand"><span class="mark">RH</span> Raja Hardware <small>Staff</small></div>
+      <select id="admin-branch-switch" class="branch-switch hidden"></select>
+      <div class="who"><b id="admin-who-name"></b>&nbsp;<span id="admin-who-role" class="muted"></span>
+        <button class="btn ghost sm" id="btn-admin-logout" style="color:#fff;border-color:#5a5346">Log out</button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap pad">
+    <div class="tabs" id="admin-tabs">
+      <button type="button" class="tab-btn active" data-tab="admin-dashboard">Dashboard</button>
+      <button type="button" class="tab-btn" data-tab="admin-customers">Customers</button>
+      <button type="button" class="tab-btn" data-tab="admin-materials">Materials</button>
+      <button type="button" class="tab-btn" data-tab="admin-deposits">Deposit Requests</button>
+      <button type="button" class="tab-btn" data-tab="admin-orders">Orders</button>
+      <button type="button" class="tab-btn" data-tab="admin-transactions">Transactions</button>
+      <button type="button" class="tab-btn owner-only hidden" data-tab="admin-branches">Branches</button>
+      <button type="button" class="tab-btn owner-only hidden" data-tab="admin-staff">Staff</button>
+    </div>
+
+    <div id="pane-admin-dashboard" class="tabpane show">
+      <div class="kpis" id="admin-kpis"></div>
+      <div class="card"><div class="section-title">Low Stock</div><div id="admin-low-stock-list"></div></div>
+    </div>
+
+    <div id="pane-admin-customers" class="tabpane">
+      <div class="toolbar">
+        <input type="text" id="admin-cust-search" placeholder="Search name, phone, account #" />
+        <button class="btn ghost sm" id="btn-admin-cust-search">Search</button>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btn-open-new-customer">+ New Customer</button>
+      </div>
+      <div class="table-wrap"><table id="admin-customers-table"><thead><tr>
+        <th>Account #</th><th>Name</th><th>Phone</th><th class="num">Balance</th><th>Status</th><th></th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div id="pane-admin-materials" class="tabpane">
+      <div class="toolbar">
+        <input type="text" id="admin-mat-search" placeholder="Search materials" />
+        <label style="display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:var(--mut)"><input type="checkbox" id="admin-mat-lowonly" style="width:auto" /> Low stock only</label>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btn-open-new-material">+ New Material</button>
+      </div>
+      <div class="table-wrap"><table id="admin-materials-table"><thead><tr>
+        <th>SKU</th><th>Name</th><th>Unit</th><th class="num">On Hand</th><th class="num">Unit Cost</th><th></th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div id="pane-admin-deposits" class="tabpane">
+      <div class="list" id="admin-deposits-list"></div>
+    </div>
+
+    <div id="pane-admin-orders" class="tabpane">
+      <div class="toolbar">
+        <select id="admin-orders-status"><option value="">All statuses</option><option value="open">Open</option><option value="fulfilled">Fulfilled</option><option value="cancelled">Cancelled</option></select>
+        <button class="btn ghost sm" id="btn-admin-orders-filter">Filter</button>
+        <div class="spacer"></div>
+        <button class="btn sm" id="btn-open-new-order">+ New Order</button>
+      </div>
+      <div class="list" id="admin-orders-list"></div>
+    </div>
+
+    <div id="pane-admin-transactions" class="tabpane">
+      <div class="toolbar">
+        <select id="admin-txn-type"><option value="">All types</option><option value="deposit">Deposits</option><option value="withdrawal">Withdrawals</option><option value="material_issue">Materials</option><option value="adjustment">Adjustments</option></select>
+        <input type="date" id="admin-txn-from" />
+        <input type="date" id="admin-txn-to" />
+        <button class="btn ghost sm" id="btn-admin-txn-filter">Filter</button>
+      </div>
+      <div class="table-wrap"><table id="admin-txn-table"><thead><tr>
+        <th>Date</th><th>Customer</th><th>Branch</th><th>Type</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th>
+      </tr></thead><tbody></tbody></table></div>
+      <div class="pager"><button class="btn ghost sm" id="btn-admin-txn-more">Load more</button></div>
+    </div>
+
+    <div id="pane-admin-branches" class="tabpane">
+      <div class="toolbar"><div class="spacer"></div><button class="btn sm" id="btn-open-new-branch">+ New Branch</button></div>
+      <div class="table-wrap"><table id="admin-branches-table"><thead><tr>
+        <th>Code</th><th>Name</th><th>Address</th><th>Phone</th><th>Status</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div id="pane-admin-staff" class="tabpane">
+      <div class="toolbar"><div class="spacer"></div><button class="btn sm" id="btn-open-new-staff">+ New Staff</button></div>
+      <div id="admin-staff-hint" class="hint">Staff accounts are created here; there is no self-signup.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
